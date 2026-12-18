@@ -1,0 +1,156 @@
+:root{
+  --bg:#24282a; --bg2:#2d3234; --ink:#1a1d1e;
+  --cream:#f4ead3; --cream-2:#e6d8b8;
+  --gold:#e3a531; --gold-2:#c4861a; --gold-3:#f6c35a;
+  --chili:#d8452b;
+  --f-display:'Fredoka', 'Arial Rounded MT Bold', system-ui, sans-serif;
+  --f-body:'Outfit', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);cursor:none;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body.show-cursor{cursor:default}
+
+/* Fixed 1080×1920 design canvas, scaled + (optionally) rotated by app.js */
+#stage{position:fixed;left:50%;top:50%;width:1080px;height:1920px;overflow:hidden;
+  transform-origin:50% 50%;color:var(--cream);font-family:var(--f-body);
+  background:
+    radial-gradient(1200px 900px at 50% 38%, #343a3c 0%, rgba(52,58,60,0) 70%),
+    radial-gradient(900px 700px at 50% 105%, rgba(227,165,49,.10), transparent 70%),
+    var(--bg);
+}
+#fx{position:absolute;inset:0;width:1080px;height:1920px;pointer-events:none}
+
+/* ---------- header ---------- */
+.top{position:absolute;left:44px;right:44px;top:40px;height:120px;display:flex;align-items:center;justify-content:space-between}
+.brand{height:112px;width:auto;filter:drop-shadow(0 6px 18px rgba(0,0,0,.35));animation:brandFloat 6s ease-in-out infinite}
+@keyframes brandFloat{50%{transform:translateY(-6px) rotate(-1deg)}}
+.top-right{display:flex;flex-direction:column;align-items:flex-end;gap:12px}
+.ribbon-sm{position:relative;font-family:var(--f-display);font-weight:700;font-size:30px;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--ink);background:linear-gradient(180deg,var(--gold-3),var(--gold) 55%,var(--gold-2));padding:10px 30px 8px;
+  border-radius:6px;transform:rotate(-2deg);box-shadow:0 6px 0 #8d5d10, 0 12px 24px rgba(0,0,0,.35)}
+.where{font-size:22px;letter-spacing:.14em;text-transform:uppercase;color:var(--cream-2);opacity:.75}
+
+/* ---------- tabs ---------- */
+.tabs{position:absolute;left:40px;right:40px;top:192px;height:76px;display:grid;grid-template-columns:repeat(4,1fr);
+  background:rgba(0,0,0,.22);border:2px solid rgba(244,234,211,.08);border-radius:40px;padding:6px}
+.tab{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;font-family:var(--f-display);
+  font-weight:600;font-size:32px;color:var(--cream-2);opacity:.7;transition:color .5s, opacity .5s;cursor:pointer}
+.tab.on{color:var(--ink);opacity:1}
+.tab-ind{position:absolute;top:6px;bottom:6px;left:6px;border-radius:34px;
+  background:linear-gradient(180deg,var(--gold-3),var(--gold));box-shadow:0 4px 0 #8d5d10, 0 8px 24px rgba(227,165,49,.35);
+  transition:transform .7s cubic-bezier(.65,-0.3,.35,1.3), width .7s}
+
+/* ---------- hero photo ---------- */
+.hero{position:absolute;left:40px;top:296px;width:1000px;height:800px;border-radius:52px;overflow:hidden;
+  background:#3a2a1e;box-shadow:0 30px 70px rgba(0,0,0,.55), 0 0 0 3px rgba(244,234,211,.06);cursor:pointer;isolation:isolate}
+.layer{position:absolute;inset:0;overflow:hidden;will-change:transform,clip-path,opacity}
+.layer img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;will-change:transform;transform-origin:50% 55%}
+#steam{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;mix-blend-mode:screen}
+.hero-grad{position:absolute;inset:0;z-index:6;pointer-events:none;
+  background:linear-gradient(180deg,rgba(0,0,0,.28) 0%,rgba(0,0,0,0) 22%,rgba(0,0,0,0) 72%,rgba(0,0,0,.35) 100%)}
+.shine{position:absolute;inset:-20%;z-index:7;pointer-events:none;opacity:0;
+  background:linear-gradient(110deg,transparent 40%,rgba(255,240,210,.32) 50%,transparent 60%)}
+.chip{position:absolute;z-index:8;left:32px;top:30px;font-family:var(--f-display);font-weight:600;font-size:28px;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--cream);background:rgba(20,22,23,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  padding:10px 24px;border-radius:30px;border:2px solid rgba(244,234,211,.18)}
+.count{position:absolute;z-index:8;right:34px;top:30px;font-family:var(--f-display);font-weight:600;font-size:28px;color:var(--cream);
+  background:rgba(20,22,23,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:10px 22px;border-radius:30px}
+.count b{color:var(--gold-3)}
+.sweep{position:absolute;inset:0;z-index:9;pointer-events:none;display:flex;align-items:center;opacity:0;
+  background:radial-gradient(closest-side, rgba(20,22,23,.75), rgba(20,22,23,.35))}
+.sweep span{white-space:nowrap;font-family:var(--f-display);font-weight:700;font-size:230px;line-height:1;text-transform:uppercase;
+  color:var(--gold);-webkit-text-stroke:0;text-shadow:0 10px 0 #8d5d10, 0 24px 60px rgba(0,0,0,.6);padding-left:60px}
+
+/* ---------- price badge ---------- */
+.badge{position:absolute;z-index:20;left:772px;top:986px;width:272px;height:272px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,var(--gold-3),var(--gold) 45%,var(--gold-2) 100%);
+  box-shadow:0 10px 0 #8d5d10, 0 26px 50px rgba(0,0,0,.55), inset 0 -10px 30px rgba(120,70,0,.35);
+  display:flex;align-items:center;justify-content:center}
+.badge::before{content:"";position:absolute;inset:44px;border-radius:50%;border:3px dashed rgba(26,29,30,.35)}
+.ring{position:absolute;inset:6px;width:260px;height:260px;animation:spin 22s linear infinite}
+.ring text{font-family:var(--f-display);font-weight:600;font-size:15px;letter-spacing:1px;fill:var(--ink)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.badge-in{position:relative;text-align:center;color:var(--ink);line-height:1}
+.price{font-family:var(--f-display);font-weight:700;font-size:96px;letter-spacing:-.02em;display:flex;align-items:flex-start;justify-content:center}
+.price .rs{font-family:var(--f-body);font-weight:700;font-size:46px;margin-top:14px;margin-right:2px}
+.unit{font-family:var(--f-display);font-weight:600;font-size:24px;text-transform:uppercase;letter-spacing:.12em;margin-top:2px;min-height:24px}
+
+/* ---------- item info ---------- */
+.info{position:absolute;left:56px;top:1118px;width:700px;height:292px;display:flex;flex-direction:column;justify-content:flex-start}
+.name{font-family:var(--f-display);font-weight:700;font-size:84px;line-height:.98;letter-spacing:-.01em;color:var(--cream);
+  text-shadow:0 6px 0 rgba(0,0,0,.25)}
+.name .w{display:inline-block;white-space:nowrap}
+.name .c{display:inline-block;will-change:transform,opacity}
+.name .qty{font-size:40px;color:var(--gold-3);font-weight:600;letter-spacing:.02em;vertical-align:.55em;margin-left:10px}
+.desc{margin-top:18px;font-size:32px;line-height:1.25;color:var(--cream-2);opacity:.85;font-weight:400}
+.tags{margin-top:16px;display:flex;gap:12px}
+.tag{font-family:var(--f-display);font-weight:600;font-size:22px;letter-spacing:.12em;text-transform:uppercase;
+  padding:6px 18px;border-radius:20px;border:2px solid var(--gold);color:var(--gold-3)}
+.tag.Spicy{border-color:var(--chili);color:#ff7a5c}
+
+/* ---------- category board ---------- */
+.board{position:absolute;left:40px;right:40px;top:1420px;height:410px;display:grid;grid-template-columns:1fr 1fr;
+  column-gap:16px;row-gap:8px;align-content:center}
+.row{position:relative;display:flex;align-items:center;gap:16px;padding:0 20px 0 10px;border-radius:22px;overflow:hidden;
+  background:rgba(255,255,255,.035);border:2px solid rgba(244,234,211,.06);transition:background .5s,border-color .5s,transform .5s;cursor:pointer}
+.row .th{flex:none;border-radius:50%;object-fit:cover;background:#3a2a1e;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+.row .mono{flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--f-display);font-weight:700;
+  color:var(--ink);background:radial-gradient(circle at 35% 30%,var(--cream),var(--cream-2));font-size:30px}
+.row .nm{flex:1;min-width:0;font-weight:500;color:var(--cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.1}
+.row .nm small{display:block;font-size:.66em;color:var(--cream-2);opacity:.7;font-weight:400;margin-top:2px}
+.row .pr{font-family:var(--f-display);font-weight:600;color:var(--gold-3);white-space:nowrap}
+.row .pr small{font-size:.6em;opacity:.8;margin-left:3px}
+.row .bar{position:absolute;left:0;bottom:0;height:5px;width:100%;transform-origin:0 50%;transform:scaleX(0);
+  background:linear-gradient(90deg,var(--gold-2),var(--gold-3))}
+.row.on{background:rgba(227,165,49,.16);border-color:rgba(227,165,49,.55);transform:scale(1.02)}
+.row.on .nm{color:#fff}
+.row.enter{animation:rowIn .6s cubic-bezier(.2,.9,.3,1.25) both}
+@keyframes rowIn{from{opacity:0;transform:translateY(40px) scale(.9)}}
+
+/* ---------- ticker ---------- */
+.ticker{position:absolute;left:0;right:0;bottom:0;height:72px;overflow:hidden;display:flex;align-items:center;
+  background:linear-gradient(180deg,var(--gold-3),var(--gold) 60%,var(--gold-2));box-shadow:0 -8px 30px rgba(0,0,0,.35)}
+.ticker-track{display:flex;white-space:nowrap;font-family:var(--f-display);font-weight:600;font-size:30px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--ink);animation:tick 40s linear infinite;will-change:transform}
+.ticker-track span{padding:0 26px}
+.ticker-track i{font-style:normal;opacity:.6}
+@keyframes tick{to{transform:translateX(-50%)}}
+
+/* ---------- logo intro ---------- */
+#intro{position:absolute;inset:0;z-index:100;display:none;overflow:hidden;
+  background:radial-gradient(900px 900px at 50% 45%, #33393b 0%, #24282a 60%, #1c1f20 100%)}
+#intro.on{display:block}
+.intro-glow{position:absolute;left:50%;top:45%;width:1400px;height:1400px;margin:-700px 0 0 -700px;border-radius:50%;
+  background:radial-gradient(circle, rgba(227,165,49,.22), rgba(227,165,49,0) 60%);opacity:0}
+.intro-rays{position:absolute;left:50%;top:45%;width:2600px;height:2600px;margin:-1300px 0 0 -1300px;opacity:0;
+  background:repeating-conic-gradient(from 0deg, rgba(244,234,211,.045) 0deg 7deg, transparent 7deg 18deg);
+  -webkit-mask-image:radial-gradient(circle, #000 10%, transparent 60%);mask-image:radial-gradient(circle, #000 10%, transparent 60%)}
+.intro-group{position:absolute;left:90px;top:640px;width:900px;transform-origin:50% 0}
+.logo-anim{position:relative;width:900px;height:348px}
+.lp{position:absolute;top:0;height:348px;transform-origin:50% 100%;opacity:0;will-change:transform}
+.logo-shine{position:absolute;inset:0;pointer-events:none;
+  -webkit-mask-image:url(img/logo.webp);mask-image:url(img/logo.webp);-webkit-mask-size:100% 100%;mask-size:100% 100%;
+  background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.85) 50%,transparent 58%);background-size:300% 100%;
+  background-position:120% 0;opacity:0}
+.ribbon{position:relative;margin:34px auto 0;width:max-content;font-family:var(--f-display);font-weight:700;font-size:58px;
+  letter-spacing:.06em;text-transform:uppercase;color:var(--ink);opacity:0}
+.ribbon span{position:relative;z-index:1;display:block;padding:14px 60px 12px;border-radius:8px;
+  background:linear-gradient(180deg,var(--gold-3),var(--gold) 55%,var(--gold-2));box-shadow:0 8px 0 #8d5d10, 0 20px 40px rgba(0,0,0,.4)}
+.ribbon::before,.ribbon::after{content:"";position:absolute;top:22px;width:80px;height:72px;background:var(--gold-2);z-index:0}
+.ribbon::before{left:-50px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,28% 50%)}
+.ribbon::after{right:-50px;clip-path:polygon(0 0,100% 0,72% 50%,100% 100%,0 100%)}
+.tagline{margin-top:40px;text-align:center;font-family:var(--f-display);font-weight:500;font-size:44px;letter-spacing:.32em;
+  text-transform:uppercase;color:var(--cream-2);opacity:0;white-space:nowrap}
+.sticker{position:absolute;left:190px;top:900px;width:700px;height:700px;opacity:0;
+  filter:drop-shadow(0 30px 60px rgba(0,0,0,.6))}
+#crumbs{position:absolute;inset:0;width:1080px;height:1920px;pointer-events:none}
+
+/* ---------- full-screen hint ---------- */
+#fsHint{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);z-index:999;padding:18px 34px;border-radius:40px;white-space:nowrap;
+  font:500 30px/1.2 var(--f-body);color:var(--cream);background:rgba(0,0,0,.7);border:1px solid rgba(244,234,211,.2);
+  transition:opacity .6s;pointer-events:none}
+#fsHint.hide{opacity:0}
+#fsHint b{color:var(--gold-3)}
+
+@media (prefers-reduced-motion: reduce){ .ring,.ticker-track,.brand{animation:none} }

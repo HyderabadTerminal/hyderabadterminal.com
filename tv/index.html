@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#24282a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>1more — Menu</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<link rel="preload" href="fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="fx" width="1080" height="1920"></canvas>
+
+  <header class="top">
+    <img class="brand" src="img/logo.webp" alt="1more">
+    <div class="top-right">
+      <div class="ribbon-sm">Leave no crumbs</div>
+      <div class="where">Infocity Square Food Court · Patia</div>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs"><div class="tab-ind" id="tabInd"></div></nav>
+
+  <section class="hero" id="hero">
+    <div class="layer" id="layerA"><img alt=""></div>
+    <div class="layer" id="layerB"><img alt=""></div>
+    <canvas id="steam" width="1000" height="800"></canvas>
+    <div class="shine" id="shine"></div>
+    <div class="hero-grad"></div>
+    <div class="chip" id="chip"></div>
+    <div class="count" id="count"></div>
+    <div class="sweep" id="sweep"><span></span></div>
+  </section>
+
+  <div class="badge" id="badge">
+    <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
+      <defs><path id="circ" d="M100,100 m-80,0 a80,80 0 1,1 160,0 a80,80 0 1,1 -160,0"/></defs>
+      <text><textPath href="#circ" textLength="500" lengthAdjust="spacing">LEAVE NO CRUMBS ✦ 1MORE ✦ LEAVE NO CRUMBS ✦ 1MORE ✦</textPath></text>
+    </svg>
+    <div class="badge-in">
+      <div class="price"><span class="rs">₹</span><span id="priceNum">0</span></div>
+      <div class="unit" id="unit"></div>
+    </div>
+  </div>
+
+  <section class="info">
+    <h1 class="name" id="name"></h1>
+    <p class="desc" id="desc"></p>
+    <div class="tags" id="tags"></div>
+  </section>
+
+  <section class="board" id="board"></section>
+
+  <footer class="ticker"><div class="ticker-track" id="ticker"></div></footer>
+
+  <!-- Animated logo intro -->
+  <div id="intro" aria-hidden="true">
+    <div class="intro-glow"></div>
+    <div class="intro-rays"></div>
+    <div class="intro-group" id="introGroup">
+      <div class="logo-anim" id="logoAnim">
+        <img class="lp" data-i="0" src="img/logo-0.webp" alt="">
+        <img class="lp" data-i="1" src="img/logo-1.webp" alt="">
+        <img class="lp" data-i="2" src="img/logo-2.webp" alt="">
+        <img class="lp" data-i="3" src="img/logo-3.webp" alt="">
+        <img class="lp" data-i="4" src="img/logo-4.webp" alt="">
+        <div class="logo-shine"></div>
+      </div>
+      <div class="ribbon" id="ribbon"><span>Leave no crumbs</span></div>
+      <div class="tagline" id="tagline">Unforgettable taste</div>
+    </div>
+    <img class="sticker" id="sticker" src="img/sticker.webp" alt="">
+    <canvas id="crumbs" width="1080" height="1920"></canvas>
+  </div>
+  <div id="fsHint">Press <b>OK</b> / tap anywhere for full screen</div>
+</div>
+
+<script src="menu.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
