@@ -1,6 +1,6 @@
 /* Offline cache so the TV keeps running if Wi-Fi drops.
    Page/code/menu: network first (edits show up on next load). Images/fonts: cache first. */
-const CACHE = '1more-tv-v1';
+const CACHE = '1more-tv-v2';
 const ASSETS = [
   "./",
   "index.html",

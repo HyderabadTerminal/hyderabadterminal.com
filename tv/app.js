@@ -1,6 +1,29 @@
 /* 1more — portrait TV menu board */
 (() => {
   'use strict';
+  /* --- compatibility for older TV browsers (Chrome < 84) --- */
+  if (Element.prototype.animate && !Element.prototype.getAnimations) {
+    const orig = Element.prototype.animate;
+    Element.prototype.animate = function (k, o) {
+      const a = orig.call(this, k, o);
+      const list = this.__anims || (this.__anims = []);
+      list.push(a); if (list.length > 30) list.splice(0, list.length - 30);
+      return a;
+    };
+    Element.prototype.getAnimations = function () { return (this.__anims || []).slice(); };
+  }
+  const finished = (a) => (a && a.finished) ? a.finished.catch(() => {}) :
+    new Promise((r) => { if (!a) return r(); a.onfinish = r; a.oncancel = r; });
+  // ?debug shows errors on screen (handy on a TV with no console)
+  if (/[?&]debug/.test(location.search)) {
+    const box = document.createElement('pre');
+    box.style.cssText = 'position:fixed;left:0;top:0;right:0;z-index:99999;margin:0;padding:10px;font:14px monospace;color:#fff;background:rgba(160,0,0,.85);white-space:pre-wrap;max-height:40vh;overflow:hidden';
+    box.textContent = navigator.userAgent + '\n';
+    const log = (m) => { box.textContent += m + '\n'; if (!box.parentNode) document.body.appendChild(box); };
+    addEventListener('error', (e) => log('ERR ' + e.message + ' @' + e.lineno));
+    addEventListener('unhandledrejection', (e) => log('REJ ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
+    addEventListener('DOMContentLoaded', () => document.body.appendChild(box));
+  }
   const W = 1080, H = 1920;
   const qs = new URLSearchParams(location.search);
   const DWELL = (+qs.get('dwell') || 8) * 1000;              // seconds per dish
@@ -248,16 +271,15 @@
     const catChanged = !prev || prev.ci !== it.ci;
     cur = i;
     if (catChanged) {
-      setTab(it.ci);
-      renderBoard(it.ci);
-      if (prev) await categorySweep(it.ci);
+      try { setTab(it.ci); renderBoard(it.ci); if (prev) await categorySweep(it.ci); } catch (e) { console.error(e); }
     }
     $('#chip').textContent = CATS[it.ci].title;
     const inCat = SEQ.filter((s) => s.ci === it.ci);
     $('#count').innerHTML = `<b>${String(inCat.indexOf(it) + 1).padStart(2, '0')}</b> / ${String(inCat.length).padStart(2, '0')}`;
-    await showImage(it, !prev);
-    setTitle(it); setPrice(it);
-    highlightRow(it.ii, DWELL);
+    const safe = (f) => { try { return f(); } catch (e) { console.error(e); } };
+    try { await showImage(it, !prev); } catch (e) { console.error(e); }
+    safe(() => setTitle(it)); safe(() => setPrice(it));
+    safe(() => highlightRow(it.ii, DWELL));
     steamTarget = it.steam ? 1 : 0;
     load(src(SEQ[(i + 1) % SEQ.length])); // preload next
     busy = false;
@@ -385,7 +407,7 @@
     setTimeout(() => { if (introRunning) sticker.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-5deg)' }, { transform: 'rotate(4deg)' }, { transform: 'rotate(0)' }], { duration: 3000, iterations: 2, easing: 'ease-in-out', composite: 'add' }); }, 7000);
 
     await sleep(11600);
-    await intro.animate([{ clipPath: 'circle(75% at 50% 50%)' }, { clipPath: 'circle(0% at 50% 50%)' }], { duration: 900, easing: 'cubic-bezier(.7,0,.3,1)', fill: 'forwards' }).finished;
+    await finished(intro.animate([{ clipPath: 'circle(75% at 50% 50%)' }, { clipPath: 'circle(0% at 50% 50%)' }], { duration: 900, easing: 'cubic-bezier(.7,0,.3,1)', fill: 'forwards' }));
     intro.classList.remove('on');
     all.forEach((e) => e.getAnimations().forEach((a) => a.cancel()));
     crumbs = []; cr.clearRect(0, 0, W, H);
