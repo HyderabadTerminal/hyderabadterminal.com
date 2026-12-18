@@ -153,4 +153,20 @@ body.show-cursor{cursor:default}
 #fsHint.hide{opacity:0}
 #fsHint b{color:var(--gold-3)}
 
+/* ---------- lite mode (TVs / weak GPUs): same look, cheaper effects ---------- */
+.lite #fx,.lite .intro-rays{display:none}
+.lite .chip,.lite .count{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(20,22,23,.78)}
+.lite #steam{mix-blend-mode:normal}
+.lite .brand{filter:none;animation:none}
+.lite .sticker{filter:none}
+.lite .layer{will-change:auto}
+.lite .name{text-shadow:none}
+.lite .hero{box-shadow:0 14px 30px rgba(0,0,0,.5)}
+.lite .badge{box-shadow:0 8px 0 #8d5d10}
+.lite .ribbon-sm{box-shadow:0 5px 0 #8d5d10}
+.lite .tab-ind{box-shadow:0 4px 0 #8d5d10}
+.lite .ticker{box-shadow:none}
+.lite .row .th{box-shadow:none}
+.lite .sweep span{text-shadow:0 8px 0 #8d5d10}
+
 @media (prefers-reduced-motion: reduce){ .ring,.ticker-track,.brand{animation:none} }

@@ -29,6 +29,13 @@
   const DWELL = (+qs.get('dwell') || 8) * 1000;              // seconds per dish
   const INTRO_EVERY = (+qs.get('logoEvery') || 300) * 1000;  // logo visual every 5 min
   const $ = (s) => document.querySelector(s);
+  // Lite mode: lighter effects for TV hardware. Auto on TVs / weak devices; force with ?lite=1 or ?lite=0
+  const LITE = qs.has('lite') ? qs.get('lite') !== '0' :
+    (/SMART-?TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|AFT[A-Z]|CrKey|GoogleTV|Android TV|AndroidTV|HbbTV|Opera TV|; TV|MiTV|Hisense|VIDAA|Roku/i.test(navigator.userAgent)
+      || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
+      || (navigator.deviceMemory && navigator.deviceMemory <= 2));
+  if (LITE) document.documentElement.classList.add('lite');
+  const noFilter = (kfs) => LITE ? kfs.map((k) => { const c = Object.assign({}, k); delete c.filter; return c; }) : kfs;
   const stage = $('#stage');
   const rnd = (a, b) => a + Math.random() * (b - a);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -203,7 +210,7 @@
       nextL.animate([{ clipPath: 'inset(50% 0% 50% 0% round 52px)' }, { clipPath: 'inset(0% 0% 0% 0% round 52px)' }], o);
       curL.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15)' }], o);
     } else {
-      nextL.animate([{ opacity: 0, transform: 'scale(1.3)', filter: 'blur(16px)' }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0)' }], o);
+      nextL.animate(noFilter([{ opacity: 0, transform: 'scale(1.3)', filter: 'blur(16px)' }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0)' }]), o);
     }
     front = 1 - front;
     // light sweep once the new dish has landed
@@ -226,7 +233,7 @@
   const nameEl = $('#name'), descEl = $('#desc'), tagsEl = $('#tags'), badge = $('#badge'), priceNum = $('#priceNum'), unitEl = $('#unit');
   function setTitle(it) {
     const words = it.name.split(' ');
-    nameEl.innerHTML = words.map((w) => `<span class="w">${[...w].map((c) => `<span class="c">${c}</span>`).join('')}</span>`).join(' ')
+    nameEl.innerHTML = words.map((w) => LITE ? `<span class="w c">${w}</span>` : `<span class="w">${[...w].map((c) => `<span class="c">${c}</span>`).join('')}</span>`).join(' ')
       + (it.qty ? `<span class="qty">${it.qty}</span>` : '');
     // fit long names
     let fs = 84; nameEl.style.fontSize = fs + 'px';
@@ -234,11 +241,11 @@
     nameEl.querySelectorAll('.c').forEach((c, i) => c.animate([
       { opacity: 0, transform: 'translateY(70px) rotate(12deg) scale(.6)' },
       { opacity: 1, transform: 'translateY(-8px) rotate(-2deg) scale(1.05)', offset: .7 },
-      { opacity: 1, transform: 'none' }], { duration: 650, delay: 200 + i * 28, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
+      { opacity: 1, transform: 'none' }], { duration: 650, delay: 200 + i * (LITE ? 110 : 28), easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }));
     const q = nameEl.querySelector('.qty');
     if (q) q.animate([{ opacity: 0, transform: 'scale(0)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 500, delay: 700, fill: 'backwards', easing: 'cubic-bezier(.3,1.6,.5,1)' });
     descEl.textContent = it.desc || '';
-    descEl.animate([{ opacity: 0, transform: 'translateY(20px)', filter: 'blur(6px)' }, { opacity: .85, transform: 'none', filter: 'blur(0)' }], { duration: 700, delay: 550, fill: 'backwards', easing: 'ease-out' });
+    descEl.animate(noFilter([{ opacity: 0, transform: 'translateY(20px)', filter: 'blur(6px)' }, { opacity: .85, transform: 'none', filter: 'blur(0)' }]), { duration: 700, delay: 550, fill: 'backwards', easing: 'ease-out' });
     tagsEl.innerHTML = (it.tags || []).map((t) => `<span class="tag ${t}">${t}</span>`).join('');
     tagsEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 900, fill: 'backwards' });
   }
@@ -302,10 +309,14 @@
   let crumbs = [];
   let last = performance.now(), frame = 0;
 
+  if (LITE) { steamC.width = 500; steamC.height = 400; st.scale(.5, .5); }
+  let tick = 0, steamDrawn = false;
   function loop(now) {
-    const dt = Math.min(50, now - last) / 16.67; last = now; frame++;
-    // gold dust (every other frame is plenty)
-    if (frame % 2 === 0) {
+    requestAnimationFrame(loop);
+    if (LITE && (++tick % 2)) return;          // ~30 fps on TVs
+    const dt = Math.min(LITE ? 100 : 50, now - last) / 16.67; last = now; frame++;
+    // gold dust (every other frame is plenty; off in lite mode)
+    if (!LITE && frame % 2 === 0) {
       fx.clearRect(0, 0, W, H);
       for (const p of dust) {
         p.x += p.vx * 2 * dt; p.y += p.vy * 2 * dt; p.ph += .02 * dt;
@@ -318,10 +329,11 @@
     }
     // steam
     steamLevel += (steamTarget - steamLevel) * .02 * dt;
-    if (steamLevel > .02 && Math.random() < .28 * steamLevel * dt) {
+    if (steamLevel > .02 && Math.random() < (LITE ? .16 : .28) * steamLevel * dt) {
       puffs.push({ x: rnd(300, 700), y: rnd(380, 520), r: rnd(30, 60), vy: rnd(-1.2, -.6), vx: rnd(-.3, .3), life: 0, max: rnd(140, 220), sw: rnd(0, 6.28) });
     }
-    st.clearRect(0, 0, 1000, 800);
+    if (puffs.length || steamDrawn) st.clearRect(0, 0, 1000, 800);
+    steamDrawn = puffs.length > 0;
     for (let i = puffs.length - 1; i >= 0; i--) {
       const p = puffs[i];
       p.life += dt; p.y += p.vy * dt; p.x += (p.vx + Math.sin(p.sw + p.life * .04) * .5) * dt; p.r += .45 * dt;
@@ -345,7 +357,6 @@
       }
       if (!crumbs.length) cr.clearRect(0, 0, W, H);
     }
-    requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
 
@@ -364,7 +375,7 @@
   const PIECES = [[0, 251], [251, 468], [719, 492], [1211, 210], [1421, 339]]; // x / width in the 1760px source
   const LS = 900 / 1760;
   const lps = [...document.querySelectorAll('.lp')];
-  lps.forEach((el, i) => { el.style.left = PIECES[i][0] * LS + 'px'; el.style.width = PIECES[i][1] * LS + 'px'; });
+  lps.forEach((el, i) => { el.style.left = PIECES[i][0] * LS + 'px'; el.style.width = (PIECES[i][1] * LS + 1.5) + 'px'; });
   let introRunning = false;
 
   async function playIntro() {
@@ -392,11 +403,11 @@
       { opacity: 1, transform: 'translateX(-30px) rotate(-20deg)', offset: .7 },
       { opacity: 1, transform: 'translateX(10px) rotate(6deg)', offset: .85 },
       { opacity: 1, transform: 'translateX(0) rotate(0)' }], { duration: 1300, delay: 1400, easing: 'cubic-bezier(.25,.8,.35,1)' });
-    setTimeout(() => { if (introRunning) burstCrumbs(540, 1000, 70); }, 2500);
+    setTimeout(() => { if (introRunning) burstCrumbs(540, 1000, LITE ? 30 : 70); }, 2500);
     A(lps[2], [{ transform: 'scale(1)' }, { transform: 'scale(1.12,.9)' }, { transform: 'scale(1)' }], { duration: 450, delay: 2700, fill: 'none', composite: 'add' });
     A($('.logo-shine'), [{ opacity: 1, backgroundPosition: '120% 0' }, { opacity: 1, backgroundPosition: '-20% 0' }], { duration: 1200, delay: 2900, easing: 'ease-in-out' });
     A($('#ribbon'), [{ opacity: 0, transform: 'scale(.2,1)', clipPath: 'inset(0 45% 0 45%)' }, { opacity: 1, transform: 'scale(1.08,1)', clipPath: 'inset(0 -10% 0 -10%)', offset: .7 }, { opacity: 1, transform: 'scale(1)', clipPath: 'inset(0 -10% 0 -10%)' }], { duration: 800, delay: 3200, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
-    A($('#tagline'), [{ opacity: 0, letterSpacing: '.9em', filter: 'blur(8px)' }, { opacity: 1, letterSpacing: '.32em', filter: 'blur(0)' }], { duration: 1000, delay: 3800, easing: 'ease-out' });
+    A($('#tagline'), noFilter([{ opacity: 0, letterSpacing: '.9em', filter: 'blur(8px)' }, { opacity: 1, letterSpacing: '.32em', filter: 'blur(0)' }]), { duration: 1000, delay: 3800, easing: 'ease-out' });
 
     // phase 2: lift the logo, spin the round sticker in
     A(group, [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-440px) scale(.86)' }], { duration: 900, delay: 5400, easing: 'cubic-bezier(.7,0,.3,1)' });
