@@ -1,10 +1,11 @@
 /* Offline cache so the TV keeps running if Wi-Fi drops.
    Page/code/menu: network first (edits show up on next load). Images/fonts: cache first. */
-const CACHE = '1more-tv-v3';
+const CACHE = '1more-tv-v5'; // keep in step with CACHE_NAME in app.js
 // Only the essentials up front; dish photos are cached the first time they are shown.
 const ASSETS = [
   "./",
   "index.html",
+  "intro.html",
   "style.css",
   "app.js",
   "menu.js",
@@ -31,10 +32,12 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (/\.mp4(\?|$)/.test(req.url)) return;   // video: let the browser stream it (range requests)
   const isStatic = /\/(img|fonts)\//.test(req.url);
   if (isStatic) {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-      const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); return res;
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+      return res;
     })));
   } else {
     e.respondWith(fetch(req, { cache: 'no-cache' }).then((res) => {

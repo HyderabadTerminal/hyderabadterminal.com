@@ -128,7 +128,7 @@ body.show-cursor{cursor:default}
   -webkit-mask-image:radial-gradient(circle, #000 10%, transparent 60%);mask-image:radial-gradient(circle, #000 10%, transparent 60%)}
 .intro-group{position:absolute;left:90px;top:640px;width:900px;transform-origin:50% 0}
 .logo-anim{position:relative;width:900px;height:348px}
-.lp{position:absolute;top:0;height:348px;transform-origin:50% 100%;opacity:0;will-change:transform}
+.lp{position:absolute;transform-origin:50% 100%;opacity:0;will-change:transform,opacity}
 .logo-shine{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;
   -webkit-mask-image:url(img/logo.webp);mask-image:url(img/logo.webp);-webkit-mask-size:100% 100%;mask-size:100% 100%;
   background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.85) 50%,transparent 58%);background-size:300% 100%;
@@ -144,7 +144,15 @@ body.show-cursor{cursor:default}
   text-transform:uppercase;color:var(--cream-2);opacity:0;white-space:nowrap}
 .sticker{position:absolute;left:190px;top:900px;width:700px;height:700px;opacity:0;
   filter:drop-shadow(0 30px 60px rgba(0,0,0,.6))}
-#crumbs{position:absolute;top:0;right:0;bottom:0;left:0;width:1080px;height:1920px;pointer-events:none}
+
+/* the logo visual as a video (intro.html), shown over everything while it plays */
+#introVideo{position:absolute;top:0;left:0;width:1080px;height:1920px;border:0;z-index:101;opacity:0;visibility:hidden;
+  pointer-events:none;background:#24282a}
+#introVideo.on{visibility:visible}
+.render #fsHint,.render #introVideo,.record #fsHint,.record #introVideo{display:none}
+/* the whole board as a looping video (video mode): everything else is switched off underneath */
+#menuVideo{position:absolute;top:0;left:0;width:1080px;height:1920px;border:0;z-index:102;pointer-events:none;background:#24282a}
+.video-mode #stage > :not(#menuVideo):not(#fsHint){display:none}
 
 /* ---------- full-screen hint ---------- */
 #fsHint{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);z-index:999;padding:18px 34px;border-radius:40px;white-space:nowrap;
@@ -156,7 +164,7 @@ body.show-cursor{cursor:default}
 /* ---------- lite mode (TVs / weak GPUs): same look, cheaper effects ---------- */
 .lite #fx,.lite .intro-rays{display:none}
 .lite .chip,.lite .count{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(20,22,23,.78)}
-.lite #steam{mix-blend-mode:normal}
+.lite #steam,.lite .shine{display:none}
 .lite .brand{filter:none;animation:none}
 .lite .sticker{filter:none}
 .lite .layer{will-change:auto}

@@ -23,18 +23,31 @@
     addEventListener('error', (e) => log('ERR ' + e.message + ' @' + e.lineno));
     addEventListener('unhandledrejection', (e) => log('REJ ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
     addEventListener('DOMContentLoaded', () => document.body.appendChild(box));
+    window.__dbg = log;
   }
+  const dbg = (m) => { if (window.__dbg) window.__dbg(m); };
   const W = 1080, H = 1920;
   const qs = new URLSearchParams(location.search);
   const DWELL = (+qs.get('dwell') || 8) * 1000;              // seconds per dish
   const INTRO_EVERY = (+qs.get('logoEvery') || 300) * 1000;  // logo visual every 5 min
+  const IS_TV = /SMART-?TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|AFT[A-Z]|CrKey|GoogleTV|Android TV|AndroidTV|HbbTV|Opera TV|; TV|MiTV|Hisense|VIDAA|Roku/i.test(navigator.userAgent);
+  const RENDER = qs.has('render');   // frame-by-frame mode used to record video/intro.mp4 (tools/render-intro.mjs)
+  const RECORD = qs.has('record');   // full loop (logo visual + every dish) for video/menu.mp4 (tools/render-menu.mjs)
+  // Video mode: play the whole board as one looping video (video/menu.mp4). Default on TVs; ?video=1 / ?video=0.
+  const VIDEO_MODE = !RENDER && !RECORD && (qs.has('video') ? qs.get('video') !== '0' : IS_TV);
+  let videoOn = false;               // the menu video is playing: the live board is switched off
+  if (RECORD) document.documentElement.classList.add('record');
   const $ = (s) => document.querySelector(s);
   // Lite mode: lighter effects for TV hardware. Auto on TVs / weak devices; force with ?lite=1 or ?lite=0
-  const LITE = qs.has('lite') ? qs.get('lite') !== '0' :
-    (/SMART-?TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|AFT[A-Z]|CrKey|GoogleTV|Android TV|AndroidTV|HbbTV|Opera TV|; TV|MiTV|Hisense|VIDAA|Roku/i.test(navigator.userAgent)
-      || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
-      || (navigator.deviceMemory && navigator.deviceMemory <= 2));
+  let LITE = qs.has('lite') ? qs.get('lite') !== '0' : (IS_TV || (navigator.deviceMemory && navigator.deviceMemory <= 2));
   if (LITE) document.documentElement.classList.add('lite');
+  dbg('lite=' + LITE);
+  function enableLite() {
+    if (LITE) return;
+    LITE = true; document.documentElement.classList.add('lite');
+    dbg('lite switched on (slow frames)');
+  }
+  try { localStorage.removeItem('lite'); } catch (e) {}   // older versions remembered a one-off slow moment
   const noFilter = (kfs) => LITE ? kfs.map((k) => { const c = Object.assign({}, k); delete c.filter; return c; }) : kfs;
   const stage = $('#stage');
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -111,13 +124,41 @@
   CATS.forEach((c, ci) => c.items.forEach((it, ii) => { it.ci = ci; it.ii = ii; if (it.img) { it.si = SEQ.length; SEQ.push(it); } }));
   const src = (it) => `img/${it.img}.webp`;
   const thumb = (it) => `img/${it.img}-t.webp`;
-  const cache = new Map();
-  function load(url) {
-    if (!cache.has(url)) cache.set(url, new Promise((res) => {
-      const im = new Image(); im.decoding = 'async'; im.src = url;
-      (im.decode ? im.decode() : new Promise((r) => (im.onload = r))).then(() => res(im), () => res(im));
-    }));
-    return cache.get(url);
+  const LOAD_TIMEOUT = 15000;
+  // Put a photo into an <img> and resolve only once it is fully downloaded and decoded,
+  // so a half-loaded photo is never put on screen. Rejects on error or after LOAD_TIMEOUT.
+  function loadInto(img, url) {
+    return new Promise((res, rej) => {
+      let settled = false;
+      const end = (ok, why) => {
+        if (settled) return; settled = true; clearTimeout(to);
+        img.onload = img.onerror = null;
+        ok ? res() : rej(new Error(why + ' ' + url));
+      };
+      const to = setTimeout(() => end(false, 'timeout'), LOAD_TIMEOUT);
+      const loaded = () => {
+        if (!img.naturalWidth) return end(false, 'empty');
+        // decode() is unreliable on some TV browsers: cap the wait, the bytes are already here
+        if (img.decode) Promise.race([img.decode(), sleep(2500)]).then(() => end(true), () => end(true));
+        else end(true);
+      };
+      img.onload = loaded; img.onerror = () => end(false, 'error');
+      if (img.getAttribute('src') === url && img.complete && img.naturalWidth) loaded();
+      else img.src = url;
+    });
+  }
+  // Download every photo once, one at a time, into the offline cache (bytes only, nothing decoded),
+  // so later switches come from the TV's storage instead of Wi-Fi.
+  const CACHE_NAME = '1more-tv-v5'; // keep in step with sw.js
+  async function warm(url) {
+    try {
+      if (window.caches) { const c = await caches.open(CACHE_NAME); if (!(await c.match(url))) await c.add(url); }
+      else await fetch(url);
+    } catch (e) {}
+  }
+  async function warmAll(from) {
+    for (let k = 0; k < SEQ.length; k++) { await warm(src(SEQ[(from + k) % SEQ.length])); await warm(thumb(SEQ[(from + k) % SEQ.length])); }
+    dbg('all photos cached');
   }
 
   /* ===================== tabs / board / ticker ===================== */
@@ -189,21 +230,22 @@
     ], { duration: DWELL + 2500, easing: 'ease-out', fill: 'forwards' });
   }
 
-  async function showImage(it, first) {
-    const im = await load(src(it));
+  function swapImage(first) {
     const nextL = layers[1 - front], curL = layers[front];
     const img = nextL.querySelector('img');
-    img.src = im.src;
     nextL.getAnimations().forEach((a) => a.cancel());
     curL.style.zIndex = 1; nextL.style.zIndex = 2;
     kenBurns(img);
     const o = { duration: 1100, easing: 'cubic-bezier(.7,0,.2,1)', fill: 'forwards' };
-    const kind = first ? 'zoom' : TRANS[transI++ % TRANS.length];
+    // lite: only opacity/transform transitions (GPU); clip-path ones repaint every frame on the CPU
+    const kind = first ? 'zoom' : LITE ? ['fade', 'slide', 'zoom'][transI++ % 3] : TRANS[transI++ % TRANS.length];
     if (kind === 'circle') {
       nextL.animate([{ clipPath: 'circle(0% at 82% 96%)' }, { clipPath: 'circle(150% at 82% 96%)' }], o);
     } else if (kind === 'slide') {
       nextL.animate([{ transform: 'translateX(105%) rotate(4deg)' }, { transform: 'translateX(0) rotate(0)' }], o);
-      curL.animate([{ transform: 'translateX(0)', filter: 'brightness(1)' }, { transform: 'translateX(-30%)', filter: 'brightness(.4)' }], o);
+      curL.animate(noFilter([{ transform: 'translateX(0)', filter: 'brightness(1)' }, { transform: 'translateX(-30%)', filter: 'brightness(.4)' }]), o);
+    } else if (kind === 'fade') {
+      nextL.animate([{ opacity: 0, transform: 'scale(1.06)' }, { opacity: 1, transform: 'scale(1)' }], o);
     } else if (kind === 'wipe') {
       nextL.animate([{ clipPath: 'polygon(0% 0%, 0% 0%, -40% 100%, -40% 100%)' }, { clipPath: 'polygon(0% 0%, 140% 0%, 100% 100%, -40% 100%)' }], o);
     } else if (kind === 'blinds') {
@@ -214,7 +256,7 @@
     }
     front = 1 - front;
     // light sweep once the new dish has landed
-    $('#shine').animate([{ opacity: 1, transform: 'translateX(-60%)' }, { opacity: 1, transform: 'translateX(60%)' }],
+    if (!LITE) $('#shine').animate([{ opacity: 1, transform: 'translateX(-60%)' }, { opacity: 1, transform: 'translateX(60%)' }],
       { duration: 1400, delay: 900, easing: 'ease-in-out' });
   }
 
@@ -256,6 +298,7 @@
       { transform: 'scale(.96) rotate(-3deg)', offset: .85 },
       { transform: 'scale(1) rotate(0)' }], { duration: 900, delay: 350, easing: 'ease-out', fill: 'backwards' });
     unitEl.textContent = it.unit || it.variant || '';
+    if (LITE) { priceNum.textContent = it.price; return; } // no count-up on TVs: price is right from the first frame
     const t0 = performance.now() + 450, end = it.price;
     (function step(t) {
       const p = Math.min(1, Math.max(0, (t - t0) / 700));
@@ -265,33 +308,50 @@
   }
   // idle wiggle so the badge keeps catching the eye
   setInterval(() => {
-    if (!paused) badge.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-8deg) scale(1.06)' }, { transform: 'rotate(6deg) scale(1.06)' }, { transform: 'rotate(0) scale(1)' }], { duration: 700, easing: 'ease-in-out' });
+    if (!paused && !LITE) badge.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-8deg) scale(1.06)' }, { transform: 'rotate(6deg) scale(1.06)' }, { transform: 'rotate(0) scale(1)' }], { duration: 700, easing: 'ease-in-out' });
   }, 4200);
 
   /* ===================== sequencing ===================== */
   let cur = -1, timer = null, paused = false, busy = false, pending = null;
+  const safe = (f) => { try { return f(); } catch (e) { console.error(e); dbg('ERR ' + e.message); } };
+  let failures = 0;
   async function go(i, manual) {
     i = (i + SEQ.length) % SEQ.length;
     if (busy) { pending = [i, manual]; return; }
     busy = true; clearTimeout(timer);
     const it = SEQ[i], prev = SEQ[cur];
     const catChanged = !prev || prev.ci !== it.ci;
-    cur = i;
-    if (catChanged) {
-      try { setTab(it.ci); renderBoard(it.ci); if (prev) await categorySweep(it.ci); } catch (e) { console.error(e); }
+    // 1) load the new photo into the hidden back layer while the old dish stays on screen
+    const img = layers[1 - front].querySelector('img');
+    let ok = true;
+    try {
+      const loading = loadInto(img, src(it));
+      if (catChanged && prev) safe(() => categorySweep(it.ci));
+      await Promise.all([loading, catChanged && prev ? sleep(1100) : null]);
+    } catch (e) { ok = false; console.error(e); dbg('photo failed: ' + e.message); }
+    if (!ok) {
+      // keep the current dish (photo, name and price together) and try again shortly
+      busy = false; failures++;
+      if (pending) { const p = pending; pending = null; return go(p[0], p[1]); }
+      if (!paused) timer = setTimeout(() => go(prev && failures % 2 === 0 ? i + 1 : i), 3000);
+      return;
     }
-    $('#chip').textContent = CATS[it.ci].title;
-    const inCat = SEQ.filter((s) => s.ci === it.ci);
-    $('#count').innerHTML = `<b>${String(inCat.indexOf(it) + 1).padStart(2, '0')}</b> / ${String(inCat.length).padStart(2, '0')}`;
-    const safe = (f) => { try { return f(); } catch (e) { console.error(e); } };
-    try { await showImage(it, !prev); } catch (e) { console.error(e); }
+    failures = 0;
+    cur = i;
+    // 2) switch photo, name, price, board and counters in the same frame
+    if (catChanged) safe(() => { setTab(it.ci); renderBoard(it.ci); });
+    safe(() => {
+      $('#chip').textContent = CATS[it.ci].title;
+      const inCat = SEQ.filter((s) => s.ci === it.ci);
+      $('#count').innerHTML = `<b>${String(inCat.indexOf(it) + 1).padStart(2, '0')}</b> / ${String(inCat.length).padStart(2, '0')}`;
+    });
+    safe(() => swapImage(!prev));
     safe(() => setTitle(it)); safe(() => setPrice(it));
     safe(() => highlightRow(it.ii, DWELL));
-    steamTarget = it.steam ? 1 : 0;
-    load(src(SEQ[(i + 1) % SEQ.length])); // preload next
+    steamTarget = it.steam && !LITE ? 1 : 0;
     busy = false;
     if (pending) { const p = pending; pending = null; return go(p[0], p[1]); }
-    if (!paused) timer = setTimeout(() => go(cur + 1), DWELL);
+    if (!paused) timer = setTimeout(() => (RECORD && cur === SEQ.length - 1 ? playIntro() : go(cur + 1)), DWELL);
   }
   function jumpCat(ci) {
     ci = (ci + CATS.length) % CATS.length;
@@ -299,21 +359,19 @@
     if (first) go(first.si, true);
   }
 
-  /* ===================== canvas fx: dust + steam + crumbs ===================== */
+  /* ===================== canvas fx: dust + steam ===================== */
   const fx = $('#fx').getContext('2d');
   const steamC = $('#steam'), st = steamC.getContext('2d');
-  const crumbsC = $('#crumbs'), cr = crumbsC.getContext('2d');
   const dust = Array.from({ length: 34 }, () => ({ x: rnd(0, W), y: rnd(0, H), r: rnd(1, 3.2), vx: rnd(-.15, .15), vy: rnd(-.35, -.08), a: rnd(.15, .5), ph: rnd(0, 6.28) }));
   let steamTarget = 0, steamLevel = 0;
   const puffs = [];
-  let crumbs = [];
   let last = performance.now(), frame = 0;
 
-  if (LITE) { steamC.width = 500; steamC.height = 400; st.scale(.5, .5); }
-  let tick = 0, steamDrawn = false;
+  let steamDrawn = false;
   function loop(now) {
     requestAnimationFrame(loop);
-    if (LITE && (++tick % 2)) return;          // ~30 fps on TVs
+    if (videoOn) return;
+    if (LITE) { last = now; if (steamDrawn || puffs.length) { puffs.length = 0; st.clearRect(0, 0, 1000, 800); steamDrawn = false; } return; }
     const dt = Math.min(LITE ? 100 : 50, now - last) / 16.67; last = now; frame++;
     // gold dust (every other frame is plenty; off in lite mode)
     if (!LITE && frame % 2 === 0) {
@@ -344,87 +402,226 @@
       g.addColorStop(0, `rgba(255,250,240,${a})`); g.addColorStop(1, 'rgba(255,250,240,0)');
       st.fillStyle = g; st.beginPath(); st.arc(p.x, p.y, p.r, 0, 6.283); st.fill();
     }
-    // crumbs (intro)
-    if (crumbs.length) {
-      cr.clearRect(0, 0, W, H);
-      for (let i = crumbs.length - 1; i >= 0; i--) {
-        const c = crumbs[i];
-        c.vy += .35 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vr * dt;
-        if (c.y > H + 40) { crumbs.splice(i, 1); continue; }
-        cr.save(); cr.translate(c.x, c.y); cr.rotate(c.rot); cr.fillStyle = c.col;
-        cr.beginPath(); c.pts.forEach(([px, py], j) => (j ? cr.lineTo(px, py) : cr.moveTo(px, py))); cr.closePath(); cr.fill();
-        cr.restore();
-      }
-      if (!crumbs.length) cr.clearRect(0, 0, W, H);
-    }
   }
   requestAnimationFrame(loop);
 
-  function burstCrumbs(x, y, n) {
-    const cols = ['#e3a531', '#c4861a', '#f6c35a', '#f4ead3', '#b8732a'];
-    for (let i = 0; i < n; i++) {
-      const s = rnd(5, 16), k = 5 + Math.floor(rnd(0, 3));
-      const pts = Array.from({ length: k }, (_, j) => { const a = j / k * 6.283, rr = s * rnd(.6, 1); return [Math.cos(a) * rr, Math.sin(a) * rr]; });
-      const ang = rnd(-Math.PI * .95, -Math.PI * .05), sp = rnd(8, 22);
-      crumbs.push({ x: x + rnd(-60, 60), y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, rot: rnd(0, 6), vr: rnd(-.2, .2), pts, col: cols[i % cols.length] });
-    }
-  }
-
   /* ===================== animated logo visual ===================== */
   const intro = $('#intro'), group = $('#introGroup'), sticker = $('#sticker');
-  const PIECES = [[0, 251], [251, 468], [719, 492], [1211, 210], [1421, 339]]; // x / width in the 1760px source
+  // each letter cut along its own outline: x, y, width, height in the 1760×680 source
+  const PIECES = [[20, 31, 242, 575], [256, 84, 496, 523], [722, 117, 489, 540], [1169, 90, 284, 508], [1421, 94, 318, 498]];
   const LS = 900 / 1760;
   const lps = [...document.querySelectorAll('.lp')];
-  lps.forEach((el, i) => { el.style.left = PIECES[i][0] * LS + 'px'; el.style.width = (PIECES[i][1] * LS + 1.5) + 'px'; });
+  lps.forEach((el, i) => {
+    const [x, y, w, h] = PIECES[i];
+    Object.assign(el.style, { left: x * LS + 'px', top: y * LS + 'px', width: w * LS + 'px', height: h * LS + 'px' });
+  });
+  lps.forEach((el, i) => { el.style.zIndex = i === 2 ? 1 : 2; }); // the belly ("o") squeezes out from behind m & r
+
+  // m & r are redrawn on a canvas, row by row, so they can bend: k = 1 straight (a plain "m" / "r"),
+  // k = 0 exactly as in the logo (bent around the belly), k < 0 squeezed even more.
+  // split: source x past which the leg bends; ya..yb: rows of the bending leg.
+  const BEND = { 1: { split: 345, ya: 150, yb: 470 }, 3: { split: 160, ya: 190, yb: 450 } };
+  const bendDraw = {};
+  [1, 3].forEach((i) => {
+    const img = lps[i], [px, py, w, h] = PIECES[i], side = i === 1 ? 1 : -1, PAD = 12, { split, ya, yb } = BEND[i];
+    const setup = () => {
+      try {
+        const c = document.createElement('canvas'); c.width = w + PAD; c.height = h;
+        const g = c.getContext('2d');
+        const ox = side > 0 ? 0 : PAD;
+        g.drawImage(img, ox, 0);
+        const al = g.getImageData(ox, 0, w, h).data;
+        const edge = new Float32Array(h).fill(-1);             // the bent edge on each row
+        for (let y = 0; y < h; y++) {
+          if (side > 0) { for (let x = w - 1; x >= split; x--) if (al[(y * w + x) * 4 + 3] > 128) { edge[y] = x; break; } }
+          else { for (let x = 0; x < split; x++) if (al[(y * w + x) * 4 + 3] > 128) { edge[y] = x; break; } }
+        }
+        const ea = edge[ya], eb = edge[yb], sm = (a, b, v) => { const u = Math.min(1, Math.max(0, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
+        const raw = new Float32Array(h);
+        for (let y = 0; y < h; y++) {
+          if (edge[y] < 0) continue;
+          const line = ea + (eb - ea) * (y - ya) / (yb - ya);     // the straight edge it would have unbent
+          const d = side > 0 ? line - edge[y] : edge[y] - line;
+          raw[y] = Math.max(0, d) * sm(ya - 15, ya + 35, y) * (1 - sm(yb - 5, yb + 35, y));
+        }
+        const dd = new Float32Array(h);                         // smoothed, so the edge stays clean
+        for (let y = 0; y < h; y++) { let t = 0, n = 0; for (let j = -6; j <= 6; j++) if (y + j >= 0 && y + j < h) { t += raw[y + j]; n++; } dd[y] = t / n; }
+        const B = LITE ? 4 : 2;
+        bendDraw[i] = (k) => {
+          g.clearRect(0, 0, c.width, h);
+          if (side > 0) {
+            g.drawImage(img, 0, 0, split, h, 0, 0, split, h);
+            for (let y = 0; y < h; y += B) {
+              const bh = Math.min(B, h - y), e = edge[y], sc = dd[y] && e > split ? 1 + k * dd[y] / (e - split) : 1;
+              g.drawImage(img, split, y, w - split, bh, split, y, (w - split) * sc, bh);
+            }
+          } else {
+            g.drawImage(img, split, 0, w - split, h, PAD + split, 0, w - split, h);
+            for (let y = 0; y < h; y += B) {
+              const bh = Math.min(B, h - y), e = edge[y], sc = dd[y] && e >= 0 && e < split ? 1 + k * dd[y] / (split - e) : 1;
+              g.drawImage(img, 0, y, split, bh, PAD + split - split * sc, y, split * sc, bh);
+            }
+          }
+        };
+        c.className = 'lp';
+        Object.assign(c.style, { left: (px - (side > 0 ? 0 : PAD)) * LS + 'px', top: py * LS + 'px',
+          width: (w + PAD) * LS + 'px', height: h * LS + 'px', zIndex: 2 });
+        bendDraw[i](0);
+        img.parentNode.replaceChild(c, img); lps[i] = c;
+      } catch (e) { console.error(e); dbg('logo bend off: ' + e.message); }  // falls back to the plain picture
+    };
+    if (img.complete && img.naturalWidth) setup(); else img.addEventListener('load', setup);
+  });
+
+  // Logo letters (ms). "1more" reads normally, the belly takes a small breath in, then inflates like a
+  // balloon (+50%) and springs back (-25%) to its logo size, wobbling to rest. Everything else follows it.
+  // Each channel: [start, peak, rest].
+  const CH = {
+    oS:    [.889, 1.333, 1],    // belly width  (start ≈ the size of m)
+    oSy:   [.889, 1.3, 1],      // belly height (a touch behind the width: jelly feel)
+    k:     [1, -.45, 0],        // m & r bend: 1 straight, 0 as in the logo, <0 squeezed
+    sx:    [1, .86, 1],         // m & r squashed sideways ...
+    sy:    [1, 1.04, 1],        // ... and stretched up
+    rX:    [0, 15, 0],          // r is shoved toward the e
+    nudge: [0, 6, 0],           // 1 and e get a small knock-on push
+  };
+  const L_IN = 380, L_HOLD = 700, L_BREATH = 900, L_PEAK = 1300, LOGO_LEN = 2400;
+  const smoother = (u) => u * u * u * (u * (u * 6 - 15) + 10);           // zero speed at both ends
+  // damped spring released from 1 at rest speed: first dip ≈ -15%, then fades out (C1-continuous with the inflate)
+  const spring = (ms, w) => {
+    const z = .52, wd = w || Math.PI / 340, wn = wd / Math.sqrt(1 - z * z), t = ms;
+    return Math.exp(-z * wn * t) * (Math.cos(wd * t) + (z * wn / wd) * Math.sin(wd * t));
+  };
+  function logoFrame(t) {
+    const u = Math.min(1, Math.max(0, (t - L_BREATH) / (L_PEAK - L_BREATH)));
+    const inflate = smoother(u);
+    const sp = t > L_PEAK ? spring(t - L_PEAK) : 1, spY = t > L_PEAK ? spring(t - L_PEAK - 35, Math.PI / 370) : 1;
+    const V = (n, y) => {
+      const [v0, vp, vr] = CH[n];
+      if (t >= LOGO_LEN) return vr;
+      if (t <= L_PEAK) return v0 + (vp - v0) * inflate;
+      return vr + (vp - vr) * (y ? Math.min(1, spY) : sp);
+    };
+    // a small breath in before the belly pushes out
+    const bu = Math.min(1, Math.max(0, (t - L_HOLD) / (L_BREATH - L_HOLD + 200))), breath = -.025 * Math.pow(Math.sin(Math.PI * bu), 2);
+    const op = smoother(Math.min(1, t / L_IN)), y = 24 * (1 - op);
+    const sx = V('sx'), sy = V('sy'), n = V('nudge');
+    const set = (el, tf, o) => { el.style.transform = tf; el.style.opacity = op; if (o) el.style.transformOrigin = o; };
+    set(lps[0], `translate(${-n * .6}px,${y}px)`);
+    set(lps[1], `translate(0,${y}px) scale(${sx},${sy})`, '0% 100%');
+    set(lps[2], `translate(0,${y}px) scale(${V('oS') + breath},${V('oSy', 1) + breath})`, '50% 75%');
+    set(lps[3], `translate(${V('rX')}px,${y}px) scale(${sx},${sy})`, '100% 100%');
+    set(lps[4], `translate(${n}px,${y}px)`);
+    const k = V('k');
+    if (bendDraw[1]) bendDraw[1](k);
+    if (bendDraw[3]) bendDraw[3](k);
+  }
+  function playLogo(delay) {
+    logoFrame(0);
+    if (RENDER) return;                                   // driven by renderIntro() instead
+    const start = performance.now() + delay;
+    requestAnimationFrame(function step(now) {
+      if (!introRunning) return;
+      const t = Math.max(0, now - start);
+      logoFrame(Math.min(t, LOGO_LEN));
+      if (t < LOGO_LEN) requestAnimationFrame(step);
+    });
+  }
   let introRunning = false;
 
-  async function playIntro() {
-    if (introRunning) return;
-    introRunning = true; paused = true; clearTimeout(timer);
+  const INTRO_LEN = 11000;                               // the logo visual, before its fade-out
+  // Starts every animation of the logo visual from t = 0 and returns the elements involved.
+  function buildIntro() {
     const all = [intro, group, sticker, $('#ribbon'), $('#tagline'), $('.logo-shine'), $('.intro-glow'), $('.intro-rays'), ...lps];
     all.forEach((e) => e.getAnimations().forEach((a) => a.cancel()));
     intro.classList.add('on');
     const A = (el, kf, o) => el.animate(kf, Object.assign({ fill: 'both' }, o));
-    A(intro, [{ clipPath: 'circle(0% at 50% 50%)' }, { clipPath: 'circle(75% at 50% 50%)' }], { duration: 800, easing: 'cubic-bezier(.7,0,.3,1)' });
-    A($('.intro-glow'), [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 1600, delay: 300, easing: 'ease-out' });
-    A($('.intro-rays'), [{ opacity: 0, transform: 'rotate(0)' }, { opacity: 1, transform: 'rotate(40deg)', offset: .15 }, { opacity: 1, transform: 'rotate(200deg)' }], { duration: 11000, delay: 300, easing: 'linear' });
+    const OUT = 'cubic-bezier(.22,1,.36,1)';             // smooth ease-out
+    A(intro, [{ opacity: 0 }, { opacity: 1 }], { duration: 500, easing: 'ease-out' });
+    A($('.intro-glow'), [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 1600, delay: 200, easing: OUT });
+    A($('.intro-rays'), [{ opacity: 0, transform: 'rotate(0)' }, { opacity: .8, transform: 'rotate(6deg)', offset: .15 }, { opacity: .8, transform: 'rotate(30deg)' }], { duration: 10000, delay: 200, easing: 'linear' });
 
-    // letters: "1", "m", "r", "e" drop in with a jelly bounce; the "o" rolls in like a ball
-    const drop = (el, d) => A(el, [
-      { opacity: 1, transform: 'translateY(-1100px) scale(.9,1.15)' },
-      { opacity: 1, transform: 'translateY(0) scale(1.18,.78)', offset: .55 },
-      { opacity: 1, transform: 'translateY(-70px) scale(.94,1.08)', offset: .72 },
-      { opacity: 1, transform: 'translateY(0) scale(1.06,.94)', offset: .86 },
-      { opacity: 1, transform: 'translateY(0) scale(1,1)' }], { duration: 1000, delay: d, easing: 'ease-in-out' });
-    drop(lps[0], 700); drop(lps[1], 860); drop(lps[3], 1020); drop(lps[4], 1180);
-    lps[2].style.transformOrigin = '50% 50%';
-    A(lps[2], [
-      { opacity: 1, transform: 'translateX(1100px) rotate(720deg)' },
-      { opacity: 1, transform: 'translateX(-30px) rotate(-20deg)', offset: .7 },
-      { opacity: 1, transform: 'translateX(10px) rotate(6deg)', offset: .85 },
-      { opacity: 1, transform: 'translateX(0) rotate(0)' }], { duration: 1300, delay: 1400, easing: 'cubic-bezier(.25,.8,.35,1)' });
-    setTimeout(() => { if (introRunning) burstCrumbs(540, 1000, LITE ? 30 : 70); }, 2500);
-    A(lps[2], [{ transform: 'scale(1)' }, { transform: 'scale(1.12,.9)' }, { transform: 'scale(1)' }], { duration: 450, delay: 2700, fill: 'none', composite: 'add' });
-    A($('.logo-shine'), [{ opacity: 1, backgroundPosition: '120% 0' }, { opacity: 1, backgroundPosition: '-20% 0' }], { duration: 1200, delay: 2900, easing: 'ease-in-out' });
-    A($('#ribbon'), [{ opacity: 0, transform: 'scale(.2,1)', clipPath: 'inset(0 45% 0 45%)' }, { opacity: 1, transform: 'scale(1.08,1)', clipPath: 'inset(0 -10% 0 -10%)', offset: .7 }, { opacity: 1, transform: 'scale(1)', clipPath: 'inset(0 -10% 0 -10%)' }], { duration: 800, delay: 3200, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
-    A($('#tagline'), noFilter([{ opacity: 0, letterSpacing: '.9em', filter: 'blur(8px)' }, { opacity: 1, letterSpacing: '.32em', filter: 'blur(0)' }]), { duration: 1000, delay: 3800, easing: 'ease-out' });
+    playLogo(300);
+    // 3) a light sweep across the finished logo, then the ribbon and tagline
+    A($('.logo-shine'), [{ opacity: 1, backgroundPosition: '120% 0' }, { opacity: 1, backgroundPosition: '-20% 0' }], { duration: 1100, delay: 2900, easing: 'ease-in-out' });
+    A($('#ribbon'), [{ opacity: 0, transform: 'scaleX(.6)' }, { opacity: 1, transform: 'scaleX(1)' }], { duration: 650, delay: 3200, easing: 'cubic-bezier(.2,.9,.3,1.15)' });
+    A($('#tagline'), [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 700, delay: 3650, easing: OUT });
 
-    // phase 2: lift the logo, spin the round sticker in
-    A(group, [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-440px) scale(.86)' }], { duration: 900, delay: 5400, easing: 'cubic-bezier(.7,0,.3,1)' });
+    // 4) lift the logo and bring the round sticker in
+    A(group, [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-440px) scale(.86)' }], { duration: 1000, delay: 5200, easing: 'cubic-bezier(.65,0,.35,1)' });
     A(sticker, [
-      { opacity: 0, transform: 'scale(0) rotate(-540deg)' },
-      { opacity: 1, transform: 'scale(1.08) rotate(12deg)', offset: .75 },
-      { opacity: 1, transform: 'scale(1) rotate(0)' }], { duration: 1200, delay: 5700, easing: 'cubic-bezier(.2,.8,.3,1)' });
-    setTimeout(() => { if (introRunning) sticker.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-5deg)' }, { transform: 'rotate(4deg)' }, { transform: 'rotate(0)' }], { duration: 3000, iterations: 2, easing: 'ease-in-out', composite: 'add' }); }, 7000);
+      { opacity: 0, transform: 'translateY(90px) scale(.75) rotate(-20deg)' },
+      { opacity: 1, transform: 'none' }], { duration: 1000, delay: 5550, easing: 'cubic-bezier(.2,.9,.3,1.1)' });
 
-    await sleep(11600);
-    await finished(intro.animate([{ clipPath: 'circle(75% at 50% 50%)' }, { clipPath: 'circle(0% at 50% 50%)' }], { duration: 900, easing: 'cubic-bezier(.7,0,.3,1)', fill: 'forwards' }));
+    return all;
+  }
+  async function playIntroLive() {
+    const all = buildIntro();
+    // record mode: mark the moment the visual fully covers the board (the video's loop point)
+    if (RECORD) setTimeout(() => { window.__introOpaque = (window.__introOpaque || 0) + 1; }, 500);
+    await sleep(INTRO_LEN);
+    await finished(intro.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: 'ease-in', fill: 'forwards' }));
     intro.classList.remove('on');
     all.forEach((e) => e.getAnimations().forEach((a) => a.cancel()));
-    crumbs = []; cr.clearRect(0, 0, W, H);
+  }
+
+  // The same visual as a video (video/intro.mp4) in an iframe: TVs decode video in hardware, so it
+  // plays without stutter. Falls back to the live animation if the video can't play.
+  const ivf = $('#introVideo');
+  let videoReady = false;
+  const vWait = {};
+  addEventListener('message', (e) => {
+    if (!ivf || e.source !== ivf.contentWindow || !e.data || !e.data.intro) return;
+    const m = e.data.intro;
+    if (m === 'ready') videoReady = true;
+    if (m === 'error') videoReady = false;
+    if (vWait[m]) vWait[m]();
+  });
+  const waitMsg = (names, ms) => new Promise((res) => {
+    const done = (v) => { clearTimeout(to); names.forEach((n) => delete vWait[n]); res(v); };
+    names.forEach((n) => { vWait[n] = () => done(n); });
+    const to = setTimeout(() => done('timeout'), ms);
+  });
+  async function playIntroVideo() {
+    const started = waitMsg(['playing', 'error'], 3000);
+    ivf.contentWindow.postMessage({ intro: 'play' }, '*');
+    if (await started !== 'playing') { videoReady = false; return false; }
+    ivf.classList.add('on');
+    ivf.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, easing: 'ease-out', fill: 'forwards' });
+    await waitMsg(['ended', 'error'], INTRO_LEN + 4000);
+    await finished(ivf.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, easing: 'ease-in', fill: 'forwards' }));
+    ivf.classList.remove('on');
+    ivf.getAnimations().forEach((a) => a.cancel());
+    return true;
+  }
+
+  async function playIntro() {
+    if (introRunning || videoOn) return;
+    introRunning = true; paused = true; clearTimeout(timer);
+    try {
+      const done = videoReady && !qs.has('livelogo') && !RECORD && await playIntroVideo();
+      dbg('logo visual: ' + (done ? 'video' : 'live animation'));
+      if (!done) await playIntroLive();
+    } catch (e) { console.error(e); intro.classList.remove('on'); }
     introRunning = false; paused = false;
     lastIntro = Date.now();
     go(cur + 1);
+  }
+
+  // ?render: freeze the visual so a script can step through it frame by frame
+  if (RENDER) {
+    document.documentElement.classList.add('render');
+    introRunning = true; paused = true;
+    const all = buildIntro();
+    intro.getAnimations().forEach((a) => a.cancel());     // fully visible from frame 0 (fade-in is done by the player)
+    const anims = [];
+    all.forEach((e) => e.getAnimations().forEach((a) => { a.pause(); anims.push(a); }));
+    window.renderIntro = (t) => {
+      anims.forEach((a) => { a.currentTime = t; });
+      logoFrame(Math.min(Math.max(0, t - 300), LOGO_LEN));
+      return INTRO_LEN;
+    };
+    window.renderReady = () => document.querySelectorAll('canvas.lp').length === 2;
   }
   let lastIntro = Date.now();
   setInterval(() => { if (!introRunning && Date.now() - lastIntro >= INTRO_EVERY) playIntro(); }, 1000);
@@ -434,6 +631,7 @@
   addEventListener('keydown', (e) => {
     if (introRunning && e.key !== 'l' && e.key !== 'L') return;
     const it = SEQ[cur];
+    if (!it) return;
     switch (e.key) {
       case 'ArrowRight': case 'MediaTrackNext': go(cur + 1, true); break;
       case 'ArrowLeft': case 'MediaTrackPrevious': go(cur - 1, true); break;
@@ -451,8 +649,60 @@
 
   /* ===================== start ===================== */
   // warm the cache with the first few dishes, then show the logo visual and start the menu
-  Promise.all(SEQ.slice(0, 3).map((it) => load(src(it)))).then(() => {
-    go(0).then(() => { if (!qs.has('nointro')) playIntro(); });
-  });
+  function startLive() {
+    go(0).then(() => {
+      warmAll(1);
+      if (!qs.has('nointro')) playIntro();
+    });
+  }
+  // The whole board as one looping video, in an iframe. The live board underneath is switched off
+  // (no animations, no canvas work) while it plays; if the video can't play, the live board starts.
+  function startVideo() {
+    const f = document.createElement('iframe');
+    f.id = 'menuVideo'; f.title = '1more menu'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true'); f.scrolling = 'no';
+    f.src = 'intro.html?src=video/menu.mp4&loop=1&autoplay=1';
+    let decided = false;
+    const fallback = (why) => {
+      if (decided && !videoOn) return;
+      dbg('menu video off: ' + why);
+      decided = true; videoOn = false;
+      document.documentElement.classList.remove('video-mode');
+      removeEventListener('message', onMsg); f.remove();
+      startLive();
+    };
+    const onMsg = (e) => {
+      if (e.source !== f.contentWindow || !e.data || !e.data.intro) return;
+      if (e.data.intro === 'playing' && !decided) {
+        decided = true; videoOn = true; paused = true;
+        document.documentElement.classList.add('video-mode');
+        dbg('menu video playing');
+      }
+      if (e.data.intro === 'error') fallback('error');
+    };
+    addEventListener('message', onMsg);
+    stage.appendChild(f);
+    setTimeout(() => { if (!decided) fallback('timeout'); }, 12000);
+  }
+  // record mode: last dish under the logo visual, then every dish in order (tools/render-menu.mjs drives the clock)
+  function startRecord() {
+    Promise.all(SEQ.map((it) => new Promise((r) => { const im = new Image(); im.onload = im.onerror = r; im.src = src(it); })))
+      .then(() => go(SEQ.length - 1))
+      .then(() => { playIntro(); window.__recordReady = true; });
+  }
+  if (RECORD) startRecord();
+  else if (VIDEO_MODE) startVideo();
+  else if (!RENDER) startLive();
+  // If this screen really can't keep up (< ~30 fps on the menu, tab visible), use lite mode for this session.
+  // Measured on the menu only, never during the logo visual, and pauses (hidden tab) are ignored.
+  if (!LITE && !qs.has('lite')) setTimeout(function measure() {
+    if (introRunning || document.visibilityState !== 'visible') return setTimeout(measure, 5000);
+    let frames = 0, busy = 0, prev = 0;
+    requestAnimationFrame(function probe(t) {
+      if (prev) { const dt = t - prev; if (dt < 250) { frames++; busy += dt; } }
+      prev = t;
+      if (busy < 3000) requestAnimationFrame(probe);
+      else if (frames * 1000 / busy < 30) enableLite();
+    });
+  }, 15000);
   (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => cur >= 0 && setTab(SEQ[cur].ci));
 })();

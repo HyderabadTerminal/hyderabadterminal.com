@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>1more</title>
+<style>
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#24282a}
+  video{display:block;width:100%;height:100%;object-fit:cover;background:#24282a}
+</style>
+</head>
+<body>
+<!-- Video player for the menu board (index.html loads it in an iframe).
+     Default: the logo visual (video/intro.mp4), started by {intro:'play'}.
+     ?src=video/menu.mp4&loop=1&autoplay=1: the whole board as one looping video.
+     Answers the parent with ready / playing / ended / error. -->
+<video id="v" muted playsinline preload="auto" disablepictureinpicture></video>
+<script>
+(function () {
+  var v = document.getElementById('v');
+  var q = location.search;
+  var m = /[?&]src=([^&]+)/.exec(q);
+  var src = m ? decodeURIComponent(m[1]) : 'video/intro.mp4';
+  if (!/^video\/[\w.-]+\.mp4$/.test(src)) src = 'video/intro.mp4';   // only our own videos
+  var loop = /[?&]loop=1/.test(q);
+  v.loop = loop;
+  v.src = src;
+  var tell = function (m) { if (parent !== window) parent.postMessage({ intro: m }, '*'); };
+  var rewind;
+  v.addEventListener('canplaythrough', function () { tell('ready'); });
+  v.addEventListener('playing', function () { tell('playing'); });
+  v.addEventListener('ended', function () {
+    tell('ended');
+    if (v.loop) return;
+    clearTimeout(rewind);
+    rewind = setTimeout(function () { try { v.currentTime = 0; } catch (e) {} }, 1500); // after the fade-out
+  });
+  v.addEventListener('error', function () { tell('error'); });
+  addEventListener('message', function (e) {
+    if (e.source !== parent || !e.data || e.data.intro !== 'play') return;
+    clearTimeout(rewind);
+    try { if (v.currentTime) v.currentTime = 0; } catch (x) {}
+    var p = v.play();
+    if (p && p.catch) p.catch(function () { tell('error'); });
+  });
+  if (/[?&]autoplay=1/.test(q)) {
+    var go = function () { var p = v.play(); if (p && p.catch) p.catch(function () { tell('error'); }); };
+    if (v.readyState >= 3) go(); else v.addEventListener('canplay', go, { once: true });
+    // a stalled loop (Wi-Fi drop) resumes by itself
+    v.addEventListener('pause', function () { if (!v.ended) setTimeout(go, 1000); });
+  }
+  if (v.readyState >= 4) tell('ready');
+})();
+</script>
+</body>
+</html>
