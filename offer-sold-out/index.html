@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<!-- New Year offer, SOLD OUT version (photos come from ../offer/img): one still 1080x1920 screen. Turns itself on a landscape TV like /tv/ does; ?rotate=0, 90, -90 or 180 overrides. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>1more — New Year Offer (Sold Out)</title>
+<link rel="icon" href="../tv/img/icon-192.png"><link rel="stylesheet" href="../tv/fonts/fonts.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#1c1f20}
+#s{position:absolute;left:50%;top:50%;width:1080px;height:1920px;overflow:hidden;color:#f4ead3;font-family:Fredoka,sans-serif;
+ background:radial-gradient(900px 620px at 50% 12%,#7d2417,rgba(125,36,23,0) 75%),#24282a}
+header{position:absolute;left:0;right:0;top:34px;text-align:center}
+header img{height:120px;display:block;margin:0 auto 12px}
+h1{font-weight:700;font-size:104px;line-height:1;color:#f6c35a;text-shadow:0 6px 0 rgba(0,0,0,.35)}
+header p{font-weight:600;font-size:36px;letter-spacing:.14em;text-transform:uppercase;margin-top:12px}
+.st{position:absolute;color:#f6c35a}
+.c{position:absolute;left:40px;width:1000px;height:708px;border-radius:48px;overflow:hidden;border:4px solid #e3a531;background:#111}
+.c .ph{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}
+.c:after{content:"";position:absolute;left:0;right:0;bottom:0;height:330px;background:linear-gradient(rgba(17,13,10,0),rgba(17,13,10,.9) 55%,#110d0a)}
+.t{position:absolute;z-index:2;left:40px;bottom:30px}
+.t b{display:block;font-weight:700;font-size:76px;line-height:1.05;text-shadow:0 4px 12px rgba(0,0,0,.6)}
+.t span{font-weight:600;font-size:44px;color:#f6c35a}
+.p{position:absolute;z-index:3;right:30px;bottom:30px;min-width:250px;padding:12px 26px 16px;text-align:center;border-radius:36px;color:#1a1d1e;background:linear-gradient(#f6c35a,#e3a531);box-shadow:0 8px 0 #8d5d10}
+.p small{display:block;font-weight:600;font-size:28px;letter-spacing:.06em;text-transform:uppercase}
+.p b{font-weight:700;font-size:108px;line-height:1}
+.k{position:absolute;z-index:3;right:30px;top:30px;width:220px;height:220px;border-radius:50%;border:6px solid #f6c35a;background:url(../offer/img/coke.webp) 52% 42%/330px auto;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+.k i{position:absolute;left:-30px;top:76px;width:60px;height:60px;border-radius:50%;background:#f6c35a;color:#1a1d1e;font:700 54px/54px Fredoka;text-align:center}
+footer{position:absolute;left:0;right:0;bottom:0;height:72px;display:flex;align-items:center;justify-content:center;gap:24px;font-weight:600;font-size:30px;color:#1a1d1e;background:linear-gradient(#f6c35a,#e3a531)}
+.c .ph,.k{filter:grayscale(.55) brightness(.75)}
+.so{position:absolute;z-index:9;left:50%;top:1092px;width:1120px;padding:34px 0 40px;text-align:center;white-space:nowrap;transform:translate(-50%,-50%) rotate(-18deg);
+ font-weight:700;font-size:216px;line-height:1;letter-spacing:.02em;color:#fff;background:#c81e1e;border:12px solid #fff;border-radius:36px;outline:12px solid #c81e1e;box-shadow:0 24px 60px rgba(0,0,0,.65)}
+</style></head><body><div id="s">
+<header><img src="../tv/img/logo.webp" alt="1more"><h1>New Year Offer</h1><p>Biryani + chilled Coke</p></header>
+<i class="st" style="left:90px;top:90px;font-size:64px">✦</i><i class="st" style="left:210px;top:60px;font-size:34px">✦</i><i class="st" style="right:90px;top:90px;font-size:64px">✦</i><i class="st" style="right:210px;top:60px;font-size:34px">✦</i>
+<section class="c" style="top:374px"><img class="ph" src="../offer/img/chicken-biryani.webp" alt="Chicken biryani"><div class="k"><i>+</i></div><div class="t"><b>Chicken Biryani</b><span>+ Coke</span></div><div class="p"><small>at just</small><b>₹99</b></div></section>
+<section class="c" style="top:1108px"><img class="ph" src="../offer/img/mutton-biryani.webp" alt="Mutton biryani"><div class="k"><i>+</i></div><div class="t"><b>Mutton Biryani</b><span>+ Coke</span></div><div class="p"><small>at just</small><b>₹199</b></div></section>
+<footer><span>Infocity Square Food Court, Patia</span><span>✦</span><span>+91 90788 86047</span></footer>
+<div class="so">SOLD OUT</div>
+</div><script>
+function fit(){var r=(location.search.match(/rotate=(-?\d+)/)||[])[1],w=innerWidth,h=innerHeight,d=r===undefined?(w>h?90:0):+r,s=Math.abs(d)%180===90;
+document.getElementById('s').style.transform='translate(-50%,-50%) rotate('+d+'deg) scale('+Math.min((s?h:w)/1080,(s?w:h)/1920)+')';}
+addEventListener('resize',fit);fit();
+</script></body></html>
