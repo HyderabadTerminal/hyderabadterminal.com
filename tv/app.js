@@ -34,7 +34,10 @@
   const RENDER = qs.has('render');   // frame-by-frame mode used to record video/intro.mp4 (tools/render-intro.mjs)
   const RECORD = qs.has('record');   // full loop (logo visual + every dish) for video/menu.mp4 (tools/render-menu.mjs)
   // Video mode: play the whole board as one looping video (video/menu.mp4). Default on TVs; ?video=1 / ?video=0.
-  const VIDEO_MODE = !RENDER && !RECORD && (qs.has('video') ? qs.get('video') !== '0' : IS_TV);
+  // video/menu.mp4 still shows the old menu: every screen plays the live board until it is re-recorded
+  // (tools/render-menu.mjs). Then set this to true.
+  const MENU_VIDEO_CURRENT = false;
+  const VIDEO_MODE = MENU_VIDEO_CURRENT && !RENDER && !RECORD && (qs.has('video') ? qs.get('video') !== '0' : IS_TV);
   let videoOn = false;               // the menu video is playing: the live board is switched off
   if (RECORD) document.documentElement.classList.add('record');
   const $ = (s) => document.querySelector(s);
@@ -149,7 +152,7 @@
   }
   // Download every photo once, one at a time, into the offline cache (bytes only, nothing decoded),
   // so later switches come from the TV's storage instead of Wi-Fi.
-  const CACHE_NAME = '1more-tv-v5'; // keep in step with sw.js
+  const CACHE_NAME = '1more-tv-v7'; // keep in step with sw.js
   async function warm(url) {
     try {
       if (window.caches) { const c = await caches.open(CACHE_NAME); if (!(await c.match(url))) await c.add(url); }
@@ -185,7 +188,8 @@
     const rowH = Math.min(124, Math.floor((410 - (rows - 1) * 8) / rows));
     board.style.gridTemplateColumns = `repeat(${cols},1fr)`;
     board.style.gridAutoRows = rowH + 'px';
-    const th = Math.round(rowH * 0.8), fs = Math.round(Math.min(36, rowH * 0.37));
+    // two columns are half as wide: smaller text and photo so names are not cut off
+    const th = Math.round(Math.min(cols === 2 ? 84 : 124, rowH * 0.8)), fs = Math.round(Math.min(cols === 2 ? 28 : 36, rowH * 0.37));
     board.innerHTML = '';
     items.forEach((it, i) => {
       const r = document.createElement('div'); r.className = 'row enter';

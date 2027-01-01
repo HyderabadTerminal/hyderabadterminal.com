@@ -32,10 +32,10 @@ body.show-cursor{cursor:default}
 .where{font-size:22px;letter-spacing:.14em;text-transform:uppercase;color:var(--cream-2);opacity:.75}
 
 /* ---------- tabs ---------- */
-.tabs{position:absolute;left:40px;right:40px;top:192px;height:76px;display:grid;grid-template-columns:repeat(4,1fr);
+.tabs{position:absolute;left:40px;right:40px;top:192px;height:76px;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;
   background:rgba(0,0,0,.22);border:2px solid rgba(244,234,211,.08);border-radius:40px;padding:6px}
 .tab{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;font-family:var(--f-display);
-  font-weight:600;font-size:32px;color:var(--cream-2);opacity:.7;transition:color .5s, opacity .5s;cursor:pointer}
+  font-weight:600;font-size:28px;color:var(--cream-2);opacity:.7;transition:color .5s, opacity .5s;cursor:pointer}
 .tab.on{color:var(--ink);opacity:1}
 .tab-ind{position:absolute;top:6px;bottom:6px;left:6px;border-radius:34px;
   background:linear-gradient(180deg,var(--gold-3),var(--gold));box-shadow:0 4px 0 #8d5d10, 0 8px 24px rgba(227,165,49,.35);
