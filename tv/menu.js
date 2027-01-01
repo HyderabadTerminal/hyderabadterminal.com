@@ -11,7 +11,7 @@ window.MENU = [
     items: [
       { name: "Chicken Biryani + Coke", short: "Chicken Biryani + Coke", price: 99, img: "new-year-chicken-biryani-coke", steam: true,
         desc: "New Year Offer: chicken biryani with a chilled Coke at just ₹99", tags: ["New Year Offer"] },
-      { name: "Mutton Biryani + Coke", short: "Mutton Biryani + Coke", price: 199, img: "new-year-mutton-biryani-coke",
+      { name: "Mutton Biryani + Coke", short: "Mutton Biryani + Coke", price: 199, img: "new-year-mutton-biryani-coke-2",
         desc: "New Year Offer: mutton biryani with a chilled Coke at just ₹199", tags: ["New Year Offer"] },
     ],
   },
